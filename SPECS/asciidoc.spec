@@ -4,7 +4,7 @@
 Summary: Text based document generation
 Name: asciidoc
 Version: 8.6.8
-Release: 2%{?dist}
+Release: 5%{?dist}
 # The python code does not specify a version.
 # The javascript example code is GPLv2+.
 License: GPL+ and GPLv2+
@@ -13,6 +13,7 @@ Group: Applications/System
 URL: http://www.methods.co.nz/asciidoc/
 Source: http://sourceforge.net/projects/asciidoc/files/%{name}/%{version}/%{name}-%{version}.tar.gz
 Patch0: asciidoc-8.6.8-music-noship.patch
+Patch1: asciidoc-8.6.8-explicit-interpreter.patch
 
 BuildRequires: python2-devel
 BuildRequires: dblatex
@@ -24,6 +25,7 @@ BuildRequires: lilypond
 BuildRequires: source-highlight
 BuildRequires: texlive-dvipng-bin
 BuildRequires: vim-filesystem
+BuildRequires: symlinks
 
 
 Requires: python >= 2.4
@@ -70,6 +72,7 @@ Requires: lilypond
 %prep
 %setup -q
 %patch0 -p1 -b .music-noship
+%patch1 -p1 -b .explicit-interpreter
 
 # Fix line endings on COPYRIGHT file
 sed -i "s/\r//g" COPYRIGHT
@@ -95,11 +98,13 @@ install -dm 755 %{buildroot}%{_datadir}/asciidoc/
 for d in dblatex docbook-xsl images javascripts stylesheets; do
     mv -v %{buildroot}%{_sysconfdir}/asciidoc/$d \
           %{buildroot}%{_datadir}/asciidoc/
-    ln -s %{_datadir}/%{name}/$d %{buildroot}%{_sysconfdir}/%{name}/
+    # absolute symlink into buildroot is intentional, see below
+    ln -s %{buildroot}%{_datadir}/%{name}/$d %{buildroot}%{_sysconfdir}/%{name}/
 
     # let's symlink stuff for documentation as well so we don't duplicate things
     rm -rf %{buildroot}%{_docdir}/%{name}/$d
-    ln -s %{_datadir}/%{name}/$d %{buildroot}%{_docdir}/%{name}/
+    # absolute symlink into buildroot is intentional, see below
+    ln -s %{buildroot}%{_datadir}/%{name}/$d %{buildroot}%{_docdir}/%{name}/
 done
 
 # Python API
@@ -119,6 +124,10 @@ done
 %if 0%{?rhel} >= 0
 rm -rf %{buildroot}{%{_sysconfdir}/asciidoc/filters/music,%{_sysconfdir}/asciidoc/filters/music/*.conf,%{_sysconfdir}/asciidoc/filters/music/*.py}
 %endif
+
+# Absolute symlinks were used above to be able to detect dangling ones. Make
+# them relative now (sane for being installed) and remove dangling symlinks.
+symlinks -cdr %{buildroot}
 
 %check
 export PATH="../:$PATH"
@@ -162,6 +171,13 @@ python testasciidoc.py run
 
 
 %changelog
+* Mon Feb 10 2014 Nils Philippsen <nils@redhat.com> - 8.6.8-5
+- explicitly use system copy of Python 2.x (#987011)
+- fix broken and remove dangling symlinks
+
+* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 8.6.8-3
+- Mass rebuild 2013-12-27
+
 * Thu Oct  3 2013 Paul W. Frields <pfrields@redhat.com> - 8.6.8-2
 - Do not build or test musicfilter
 
